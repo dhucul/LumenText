@@ -1,0 +1,5 @@
+Generated using the built-in OpenAI image generation tool.
+Original asset: LumenText.png. Multi-resolution Windows packaging: LumenText.ico.
+
+Prompt:
+Create a polished Windows desktop application icon for a text editor named Lumen Text with a built in diff feature. Icon only, no lettering or words. Square 1024x1024 transparent canvas. Centered rounded square tile in deep midnight navy with subtle luminous teal edge. Inside, two overlapping simple white document panes with tasteful cyan and violet accents, short crisp horizontal text strokes and one teal plus stroke and one muted coral minus stroke signifying comparison. Refined modern Fluent-inspired dimensional vector-like geometry, slight depth, clear silhouette and bold minimal details readable at 32px. Tile occupies 86 percent of canvas. No backdrop, no watermark. Truly transparent outside the rounded tile.

@@ -1,0 +1,68 @@
+<Window x:Class="LumenText.App.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Lumen Text" Width="1280" Height="850" MinWidth="900" MinHeight="600" Icon="Assets/LumenText.ico" AllowDrop="True" Drop="OnDrop" PreviewKeyDown="OnKeyDown" Closing="OnClosing" Activated="OnActivated">
+ <Grid Background="{DynamicResource BaseBrush}">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <Border Grid.Row="0" Padding="17,11,20,9" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+   <DockPanel>
+    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal"><Image Source="Assets/LumenText.png" Width="38" Height="38" Margin="0,0,11,0"/><StackPanel VerticalAlignment="Center"><TextBlock Text="LUMEN TEXT" FontWeight="SemiBold" FontSize="15"/><TextBlock Text="Room for every line." FontSize="11" Foreground="{DynamicResource MutedBrush}"/></StackPanel></StackPanel>
+    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" x:Name="Toolbar">
+     <Button Content="＋  New" Click="NewClick" ToolTip="Ctrl+N"/><Button Content="Open…" Click="OpenClick" ToolTip="Ctrl+O"/><Button Content="Save" Click="SaveClick" ToolTip="Ctrl+S"/>
+     <Border Width="1" Background="{DynamicResource BorderBrush}" Margin="12,3"/>
+     <Button Content="⇄  Compare files" Style="{StaticResource AccentButton}" Click="CompareClick" ToolTip="Compare this document with a file • Ctrl+Shift+D"/>
+    </StackPanel>
+   </DockPanel>
+  </Border>
+  <Menu Grid.Row="1" x:Name="MainMenu" Margin="10,3">
+   <MenuItem Header="_File">
+    <MenuItem Header="_New" InputGestureText="Ctrl+N" Click="NewClick"/><MenuItem Header="_Open…" InputGestureText="Ctrl+O" Click="OpenClick"/>
+    <MenuItem Header="Open with encoding…" Click="OpenEncodingClick"/><MenuItem Header="Recent files" x:Name="RecentMenu"/><Separator/>
+    <MenuItem Header="Open in hex view…" Click="OpenHexClick"/><Separator/>
+    <MenuItem Header="_Save" InputGestureText="Ctrl+S" Click="SaveClick"/><MenuItem Header="Save _As…" InputGestureText="Ctrl+Shift+S" Click="SaveAsClick"/><MenuItem Header="Save all" InputGestureText="Ctrl+Alt+S" Click="SaveAllClick"/>
+    <MenuItem Header="Reload from disk" Click="ReloadClick"/><Separator/>
+    <MenuItem Header="Print…" InputGestureText="Ctrl+P" Click="PrintClick"/><MenuItem Header="Close tab" InputGestureText="Ctrl+W" Click="CloseClick"/><Separator/><MenuItem Header="E_xit" Click="ExitClick"/>
+   </MenuItem>
+   <MenuItem Header="_Edit">
+    <MenuItem Header="_Undo" InputGestureText="Ctrl+Z" Click="UndoClick"/><MenuItem Header="_Redo" InputGestureText="Ctrl+Y" Click="RedoClick"/><Separator/>
+    <MenuItem Header="Cu_t" InputGestureText="Ctrl+X" Click="CutClick"/><MenuItem Header="_Copy" InputGestureText="Ctrl+C" Click="CopyClick"/><MenuItem Header="_Paste" InputGestureText="Ctrl+V" Click="PasteClick"/><MenuItem Header="Select all in current window" InputGestureText="Ctrl+A" Click="SelectAllClick"/><Separator/>
+    <MenuItem Header="Duplicate line / selection" InputGestureText="Ctrl+D" Click="DuplicateClick"/><MenuItem Header="Delete current line" InputGestureText="Ctrl+Shift+K" Click="DeleteLineClick"/>
+    <MenuItem Header="Uppercase selection" Click="UppercaseClick"/><MenuItem Header="Lowercase selection" Click="LowercaseClick"/>
+    <MenuItem Header="Sort selected lines" Click="SortClick"/><MenuItem Header="Trim trailing whitespace (whole file)" Click="TrimClick"/><MenuItem Header="Insert date and time" InputGestureText="F5" Click="DateClick"/>
+   </MenuItem>
+   <MenuItem Header="_Search">
+    <MenuItem Header="_Find…" InputGestureText="Ctrl+F" Click="FindClick"/><MenuItem Header="_Replace…" InputGestureText="Ctrl+H" Click="ReplaceClick"/><MenuItem Header="Find next" InputGestureText="F3" Click="FindNextClick"/><MenuItem Header="Find previous" InputGestureText="Shift+F3" Click="FindPreviousClick"/><Separator/>
+    <MenuItem Header="Go to line…" InputGestureText="Ctrl+G" Click="GoToClick"/><MenuItem Header="Toggle line bookmark" InputGestureText="Ctrl+F2" Click="ToggleBookmarkClick"/><MenuItem Header="Next bookmark" InputGestureText="F2" Click="NextBookmarkClick"/><MenuItem Header="Previous bookmark" InputGestureText="Shift+F2" Click="PreviousBookmarkClick"/>
+   </MenuItem>
+   <MenuItem Header="_View">
+    <MenuItem Header="Text font…" Click="FontClick"/><Separator/>
+    <MenuItem Header="Word wrap" x:Name="WrapMenu" IsCheckable="True" Click="ViewOptionClick"/><MenuItem Header="Line numbers" x:Name="LinesMenu" IsCheckable="True" IsChecked="True" Click="ViewOptionClick"/>
+    <MenuItem Header="Show whitespace" x:Name="WhitespaceMenu" IsCheckable="True" Click="ViewOptionClick"/><MenuItem Header="GitHub Dark dimmed" x:Name="DarkMenu" IsCheckable="True" IsChecked="True" Click="ViewOptionClick"/>
+    <Separator/><MenuItem Header="Zoom in" InputGestureText="Ctrl++" Click="ZoomInClick"/><MenuItem Header="Zoom out" InputGestureText="Ctrl+−" Click="ZoomOutClick"/><MenuItem Header="Reset zoom" InputGestureText="Ctrl+0" Click="ZoomResetClick"/>
+    <Separator/><MenuItem Header="Previous file window" InputGestureText="Alt+Page Up" Click="PreviousPageClick"/><MenuItem Header="Next file window" InputGestureText="Alt+Page Down" Click="NextPageClick"/>
+    <MenuItem Header="Syntax language" x:Name="SyntaxMenu"/>
+   </MenuItem>
+   <MenuItem Header="F_ormat"><MenuItem Header="Save encoding" x:Name="EncodingMenu"/><MenuItem Header="Line endings" x:Name="EolMenu"/></MenuItem>
+   <MenuItem Header="_Compare"><MenuItem Header="Compare active document with file…" InputGestureText="Ctrl+Shift+D" Click="CompareClick"/><MenuItem Header="Compare two files…" Click="CompareTwoClick"/><MenuItem Header="Ignore whitespace" x:Name="IgnoreWhitespaceMenu" IsCheckable="True"/></MenuItem>
+   <MenuItem Header="S_pelling" x:Name="SpellingMenu" SubmenuOpened="SpellingMenuOpened"><MenuItem Header="Check document…" x:Name="CheckSpellingMenu" InputGestureText="F7" Click="CheckSpellingClick"/><MenuItem Header="Check selected text…" x:Name="CheckSelectionSpellingMenu" InputGestureText="Shift+F7" Click="CheckSelectionSpellingClick"/></MenuItem>
+   <MenuItem Header="_Help"><MenuItem Header="Features and keyboard shortcuts" InputGestureText="F1" Click="HelpClick"/><MenuItem Header="About Lumen Text" Click="AboutClick"/></MenuItem>
+  </Menu>
+  <Border Grid.Row="2" x:Name="SearchPanel" Visibility="Collapsed" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Margin="14,3,14,10" Padding="12">
+   <StackPanel>
+    <DockPanel>
+     <Button DockPanel.Dock="Right" Content="×" Click="CloseSearchClick" ToolTip="Escape"/><Button DockPanel.Dock="Right" Content="Next ↓" Click="FindNextClick"/><Button DockPanel.Dock="Right" Content="Previous ↑" Click="FindPreviousClick"/>
+     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0"><CheckBox x:Name="MatchCase" Content="Aa" ToolTip="Match case"/><CheckBox x:Name="WholeWord" Content="Word" ToolTip="Whole words"/><CheckBox x:Name="UseRegex" Content=".*" ToolTip="Regular expression (documents up to 8 million characters)"/></StackPanel>
+     <TextBox x:Name="FindText" MinWidth="220" ToolTip="Find throughout the whole file" KeyDown="FindTextKeyDown"/>
+    </DockPanel>
+    <DockPanel x:Name="ReplaceRow" Margin="0,8,0,0"><Button DockPanel.Dock="Right" Content="Replace all in file" Click="ReplaceAllClick"/><Button DockPanel.Dock="Right" Content="Replace" Click="ReplaceOneClick"/><TextBox x:Name="ReplaceText" ToolTip="Replacement text; regular expressions accept $1 group references"/></DockPanel>
+    <TextBlock x:Name="SearchMessage" Text="Search covers the whole file, including content outside the current window." Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="1,8,0,0"/>
+   </StackPanel>
+  </Border>
+  <TabControl Grid.Row="3" x:Name="Tabs" Margin="14,0,14,10" SelectionChanged="TabChanged"/>
+  <Border Grid.Row="4" Background="{DynamicResource PanelBrush}" Padding="17,8" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource BorderBrush}">
+   <DockPanel><TextBlock x:Name="FormatStatus" DockPanel.Dock="Right" Foreground="{DynamicResource MutedBrush}"/><TextBlock x:Name="PositionStatus" DockPanel.Dock="Left"/><TextBlock x:Name="GeneralStatus" Text="Ready" Margin="28,0" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis"/></DockPanel>
+  </Border>
+  <Border x:Name="BusyOverlay" Grid.RowSpan="5" Background="#B0212830" Visibility="Collapsed">
+   <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="28" Width="420" VerticalAlignment="Center" HorizontalAlignment="Center">
+    <StackPanel><TextBlock x:Name="BusyLabel" FontSize="18" FontWeight="SemiBold" Text="Opening file…"/><TextBlock Text="You can cancel this operation." Foreground="{DynamicResource MutedBrush}" Margin="0,8,0,18"/><ProgressBar x:Name="BusyProgress" Height="5" IsIndeterminate="True" Foreground="{DynamicResource AccentBrush}"/><Button Content="Cancel" Click="CancelClick" HorizontalAlignment="Right" Margin="0,20,0,0"/></StackPanel>
+   </Border>
+  </Border>
+ </Grid>
+</Window>

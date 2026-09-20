@@ -1,0 +1,100 @@
+
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 18
+VisualStudioVersion = 18.10.12210.168
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LumenText.App", "src\LumenText.App\LumenText.App.csproj", "{79B41DB9-772A-467A-ACCC-E5CA5C31BF8B}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{827E0CD3-B72D-47B6-A68D-7590B98EB39B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LumenText.Core", "src\LumenText.Core\LumenText.Core.csproj", "{36C87D96-89D1-45DB-AFF7-C529BC9B53E9}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LumenText.Tests", "tests\LumenText.Tests\LumenText.Tests.csproj", "{8781E34C-739D-4EFA-A87B-26DB84F6C1D7}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tools", "tools", "{07C2787E-EAC7-C090-1BA3-A61EC2A24D84}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LumenText.Benchmarks", "tools\LumenText.Benchmarks\LumenText.Benchmarks.csproj", "{DE4001B5-69FD-4CE2-9417-CD1F71ECC3DB}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Build and documentation", "Build and documentation", "{D2834A3B-C3B4-44C0-81C5-F407F9D0D273}"
+	ProjectSection(SolutionItems) = preProject
+		README.md = README.md
+		VALIDATION.md = VALIDATION.md
+		LICENSE.txt = LICENSE.txt
+		THIRD-PARTY-NOTICES.md = THIRD-PARTY-NOTICES.md
+		installer\LumenText.iss = installer\LumenText.iss
+		scripts\Build-Installer.ps1 = scripts\Build-Installer.ps1
+		scripts\Test-Ui.ps1 = scripts\Test-Ui.ps1
+		scripts\Test-Installer.ps1 = scripts\Test-Installer.ps1
+	EndProjectSection
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Debug|x64 = Debug|x64
+		Debug|x86 = Debug|x86
+		Release|Any CPU = Release|Any CPU
+		Release|x64 = Release|x64
+		Release|x86 = Release|x86
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{36C87D96-89D1-45DB-AFF7-C529BC9B53E9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{36C87D96-89D1-45DB-AFF7-C529BC9B53E9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{36C87D96-89D1-45DB-AFF7-C529BC9B53E9}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{36C87D96-89D1-45DB-AFF7-C529BC9B53E9}.Debug|x64.Build.0 = Debug|Any CPU
+		{36C87D96-89D1-45DB-AFF7-C529BC9B53E9}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{36C87D96-89D1-45DB-AFF7-C529BC9B53E9}.Debug|x86.Build.0 = Debug|Any CPU
+		{36C87D96-89D1-45DB-AFF7-C529BC9B53E9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{36C87D96-89D1-45DB-AFF7-C529BC9B53E9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{36C87D96-89D1-45DB-AFF7-C529BC9B53E9}.Release|x64.ActiveCfg = Release|Any CPU
+		{36C87D96-89D1-45DB-AFF7-C529BC9B53E9}.Release|x64.Build.0 = Release|Any CPU
+		{36C87D96-89D1-45DB-AFF7-C529BC9B53E9}.Release|x86.ActiveCfg = Release|Any CPU
+		{36C87D96-89D1-45DB-AFF7-C529BC9B53E9}.Release|x86.Build.0 = Release|Any CPU
+		{79B41DB9-772A-467A-ACCC-E5CA5C31BF8B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{79B41DB9-772A-467A-ACCC-E5CA5C31BF8B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{79B41DB9-772A-467A-ACCC-E5CA5C31BF8B}.Debug|x64.ActiveCfg = Debug|x64
+		{79B41DB9-772A-467A-ACCC-E5CA5C31BF8B}.Debug|x64.Build.0 = Debug|x64
+		{79B41DB9-772A-467A-ACCC-E5CA5C31BF8B}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{79B41DB9-772A-467A-ACCC-E5CA5C31BF8B}.Debug|x86.Build.0 = Debug|Any CPU
+		{79B41DB9-772A-467A-ACCC-E5CA5C31BF8B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{79B41DB9-772A-467A-ACCC-E5CA5C31BF8B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{79B41DB9-772A-467A-ACCC-E5CA5C31BF8B}.Release|x64.ActiveCfg = Release|x64
+		{79B41DB9-772A-467A-ACCC-E5CA5C31BF8B}.Release|x64.Build.0 = Release|x64
+		{79B41DB9-772A-467A-ACCC-E5CA5C31BF8B}.Release|x86.ActiveCfg = Release|Any CPU
+		{79B41DB9-772A-467A-ACCC-E5CA5C31BF8B}.Release|x86.Build.0 = Release|Any CPU
+		{8781E34C-739D-4EFA-A87B-26DB84F6C1D7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8781E34C-739D-4EFA-A87B-26DB84F6C1D7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8781E34C-739D-4EFA-A87B-26DB84F6C1D7}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{8781E34C-739D-4EFA-A87B-26DB84F6C1D7}.Debug|x64.Build.0 = Debug|Any CPU
+		{8781E34C-739D-4EFA-A87B-26DB84F6C1D7}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{8781E34C-739D-4EFA-A87B-26DB84F6C1D7}.Debug|x86.Build.0 = Debug|Any CPU
+		{8781E34C-739D-4EFA-A87B-26DB84F6C1D7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8781E34C-739D-4EFA-A87B-26DB84F6C1D7}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8781E34C-739D-4EFA-A87B-26DB84F6C1D7}.Release|x64.ActiveCfg = Release|Any CPU
+		{8781E34C-739D-4EFA-A87B-26DB84F6C1D7}.Release|x64.Build.0 = Release|Any CPU
+		{8781E34C-739D-4EFA-A87B-26DB84F6C1D7}.Release|x86.ActiveCfg = Release|Any CPU
+		{8781E34C-739D-4EFA-A87B-26DB84F6C1D7}.Release|x86.Build.0 = Release|Any CPU
+		{DE4001B5-69FD-4CE2-9417-CD1F71ECC3DB}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DE4001B5-69FD-4CE2-9417-CD1F71ECC3DB}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DE4001B5-69FD-4CE2-9417-CD1F71ECC3DB}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{DE4001B5-69FD-4CE2-9417-CD1F71ECC3DB}.Debug|x64.Build.0 = Debug|Any CPU
+		{DE4001B5-69FD-4CE2-9417-CD1F71ECC3DB}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{DE4001B5-69FD-4CE2-9417-CD1F71ECC3DB}.Debug|x86.Build.0 = Debug|Any CPU
+		{DE4001B5-69FD-4CE2-9417-CD1F71ECC3DB}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DE4001B5-69FD-4CE2-9417-CD1F71ECC3DB}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DE4001B5-69FD-4CE2-9417-CD1F71ECC3DB}.Release|x64.ActiveCfg = Release|Any CPU
+		{DE4001B5-69FD-4CE2-9417-CD1F71ECC3DB}.Release|x64.Build.0 = Release|Any CPU
+		{DE4001B5-69FD-4CE2-9417-CD1F71ECC3DB}.Release|x86.ActiveCfg = Release|Any CPU
+		{DE4001B5-69FD-4CE2-9417-CD1F71ECC3DB}.Release|x86.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{36C87D96-89D1-45DB-AFF7-C529BC9B53E9} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{79B41DB9-772A-467A-ACCC-E5CA5C31BF8B} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{8781E34C-739D-4EFA-A87B-26DB84F6C1D7} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{DE4001B5-69FD-4CE2-9417-CD1F71ECC3DB} = {07C2787E-EAC7-C090-1BA3-A61EC2A24D84}
+	EndGlobalSection
+EndGlobal

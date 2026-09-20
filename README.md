@@ -311,8 +311,3 @@ Temporary document and diff storage is under `%TEMP%\LumenText`.
 Editor component: [AvalonEdit](https://github.com/icsharpcode/AvalonEdit).
 Installer documentation: [Inno Setup 7](https://jrsoftware.org/ishelp/).
 See LICENSE.txt and THIRD-PARTY-NOTICES.md for licensing information.
-
-
-
-#   L u m e n T e x t  
- 
