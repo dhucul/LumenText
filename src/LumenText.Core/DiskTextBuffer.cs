@@ -12,6 +12,11 @@ public sealed class DiskTextBuffer : IDisposable
     private long storeEnd, nextRevision;
     private readonly List<Edit> undo = [], redo = [];
     private int transactionDepth;
+    private bool rewriting;
+    private void RequireEditable()
+    {
+        if (rewriting) throw new InvalidOperationException("An edit cannot run inside a rewrite callback.");
+    }
     private List<Piece>? transactionBefore;
     private long transactionRevision;
     private record struct Piece(long Offset, int Length, int Breaks);
@@ -36,16 +41,22 @@ public sealed class DiskTextBuffer : IDisposable
     public void MarkSaved() => SavedRevision = Revision;
     public void ClearUndoHistory()
     {
+        RequireEditable();
         if (transactionDepth != 0) throw new InvalidOperationException("Cannot clear history during an edit transaction.");
         undo.Clear(); redo.Clear();
     }
 
     public static DiskTextBuffer FromText(string text)
     {
+        ArgumentNullException.ThrowIfNull(text);
         var b = new DiskTextBuffer();
-        b.AppendInitial(text.AsSpan());
-        b.CompleteInitial();
-        return b;
+        try
+        {
+            b.AppendInitial(text.AsSpan());
+            b.CompleteInitial();
+            return b;
+        }
+        catch { b.Dispose(); throw; }
     }
 
     internal void AppendInitial(ReadOnlySpan<char> text) => pieces.AddRange(Store(text));
@@ -158,8 +169,10 @@ public sealed class DiskTextBuffer : IDisposable
 
     public void Replace(long offset, long length, string text)
     {
-        if (length == 0 && text.Length == 0) return;
+        RequireEditable();
+        ArgumentNullException.ThrowIfNull(text);
         if (offset < 0 || length < 0 || offset > Length - length) throw new ArgumentOutOfRangeException(nameof(offset));
+        if (length == 0 && text.Length == 0) return;
         var inserted = Store(text.AsSpan());
         var removed = Splice(offset, length, inserted);
         long before = Revision; Revision = ++nextRevision;
@@ -174,11 +187,13 @@ public sealed class DiskTextBuffer : IDisposable
 
     public void BeginTransaction()
     {
+        RequireEditable();
         if (transactionDepth++ == 0) { transactionBefore = [.. pieces]; transactionRevision = Revision; }
     }
 
     public void EndTransaction()
     {
+        RequireEditable();
         if (transactionDepth == 0) throw new InvalidOperationException("No edit transaction is active.");
         if (--transactionDepth == 0 && transactionBefore is not null)
         {
@@ -190,6 +205,8 @@ public sealed class DiskTextBuffer : IDisposable
 
     public long Undo()
     {
+        RequireEditable();
+        if (transactionDepth != 0) throw new InvalidOperationException("Finish the edit transaction first.");
         if (!CanUndo) return 0;
         var e = undo[^1];
         Splice(e.Position, e.Inserted.Sum(p => (long)p.Length), e.Removed);
@@ -198,6 +215,8 @@ public sealed class DiskTextBuffer : IDisposable
 
     public long Redo()
     {
+        RequireEditable();
+        if (transactionDepth != 0) throw new InvalidOperationException("Finish the edit transaction first.");
         if (!CanRedo) return 0;
         var e = redo[^1];
         Splice(e.Position, e.Removed.Sum(p => (long)p.Length), e.Inserted);
@@ -231,15 +250,31 @@ public sealed class DiskTextBuffer : IDisposable
     public TextReader CreateReader(long offset = 0) => new BufferReader(this, offset);
     public void Rewrite(Action<TextReader, TextWriter> transform)
     {
+        RequireEditable();
         using var reader = CreateReader();
         using var writer = new StoreWriter(this);
-        transform(reader, writer);
-        writer.Flush();
-        var inserted = writer.Result.ToArray();
-        var removed = pieces.ToArray();
-        Publish(new List<Piece>(inserted));
+        long checkpoint = storeEnd;
+        rewriting = true;
+        Piece[] inserted, removed;
+        try
+        {
+            transform(reader, writer);
+            writer.Flush();
+            inserted = writer.Result.ToArray();
+            removed = pieces.ToArray();
+            Publish(new List<Piece>(inserted));
+        }
+        catch
+        {
+            // The writer is the only appender during the transform.
+            if (store.CanWrite)
+                RandomAccess.SetLength(store.SafeFileHandle, checked(checkpoint * sizeof(char)));
+            storeEnd = checkpoint;
+            throw;
+        }
+        finally { rewriting = false; }
         long before = Revision; Revision = ++nextRevision;
-        PushUndo(new Edit(0, removed, inserted, before, Revision));
+        if (transactionDepth == 0) PushUndo(new Edit(0, removed, inserted, before, Revision));
     }
 
     private sealed class StoreWriter(DiskTextBuffer owner) : TextWriter

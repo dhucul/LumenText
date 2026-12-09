@@ -1,5 +1,5 @@
 #define AppName "Lumen Text"
-#define AppVersion "1.2.3"
+#define AppVersion "1.2.4"
 #define AppExe "LumenText.exe"
 #ifndef PublishDir
   #define PublishDir "..\artifacts\publish\Release\win-x64"
@@ -22,7 +22,7 @@ PrivilegesRequiredOverridesAllowed=commandline
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
-OutputDir=..\artifacts\installer
+OutputDir=.
 OutputBaseFilename=LumenText-Setup-{#AppVersion}-win-x64
 SetupIconFile=..\src\LumenText.App\Assets\LumenText.ico
 UninstallDisplayIcon={app}\{#AppExe}

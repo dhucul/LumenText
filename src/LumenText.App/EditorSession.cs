@@ -18,6 +18,7 @@ public sealed class EditorSession : UserControl, IDisposable
     public const int WindowSize = 128 * 1024;
     public const int FullDocumentLimit = 2 * 1024 * 1024;
     public TextFileDocument File { get; }
+    internal TextEncodingKind? ExplicitOpenEncoding { get; set; }
     public TextEditor Editor { get; } = new();
     public long PageStart { get; private set; }
     public long PageLine { get; private set; } = 1;
@@ -202,13 +203,20 @@ public sealed class EditorSession : UserControl, IDisposable
     public void PreviousPage() { if (PageStart > 0) LoadAt(Math.Max(0, PageStart - (longLine ? 16384 : WindowSize / 2)), forceStart: true); Editor.Focus(); }
     public void Undo() { if (File.Buffer.CanUndo) { LoadAt(File.Buffer.Undo()); Editor.Focus(); } }
     public void Redo() { if (File.Buffer.CanRedo) { LoadAt(File.Buffer.Redo()); Editor.Focus(); } }
-    public void ReplaceSelection(string text)
+    public void ReplaceSelection(string text, bool selectInserted = false)
     {
         text = TextFileDocument.Normalize(text);
         if (text.Length < WindowSize && Editor.Document.TextLength + text.Length < FullDocumentLimit)
-        { Editor.SelectedText = text; return; }
+        {
+            int caret = Editor.SelectionStart + text.Length;
+            Editor.SelectedText = text;
+            if (!selectInserted) Editor.Select(caret, 0);
+            return;
+        }
         long start = PageStart + Editor.SelectionStart;
-        File.Buffer.Replace(start, Editor.SelectionLength, text); LoadAt(start + text.Length);
+        File.Buffer.Replace(start, Editor.SelectionLength, text);
+        if (selectInserted) LoadAt(start, text.Length);
+        else LoadAt(start + text.Length);
     }
     public void RefreshHeader()
     {

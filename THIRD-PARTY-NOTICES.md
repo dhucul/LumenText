@@ -9,7 +9,7 @@ in LICENSE.txt also apply to the AvalonEdit component with the copyright above.
 
 Project: https://github.com/icsharpcode/AvalonEdit
 
-## .NET 10 Windows Desktop Runtime
+## .NET 11 Windows Desktop Runtime
 
 The self-contained Windows distribution includes Microsoft .NET runtime components.
 Their license and third-party notice files accompany the published runtime in `licenses/`.

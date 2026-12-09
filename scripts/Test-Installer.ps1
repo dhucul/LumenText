@@ -2,7 +2,7 @@ param([string]$Installer)
 $ErrorActionPreference = 'Stop'
 $root = [System.IO.Path]::GetFullPath((Split-Path $PSScriptRoot -Parent))
 $version = ([xml](Get-Content -LiteralPath (Join-Path $root 'Directory.Build.props') -Raw)).Project.PropertyGroup.Version
-if (-not $Installer) { $Installer = Join-Path $root "artifacts\installer\LumenText-Setup-$version-win-x64.exe" }
+if (-not $Installer) { $Installer = Join-Path $root "installer\LumenText-Setup-$version-win-x64.exe" }
 $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{82B37B76-061D-4A5B-93B5-9C8B8197980F}_is1'
 $appPathKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\App Paths\LumenText.exe'
 if ((Test-Path -LiteralPath $uninstallKey) -or (Test-Path -LiteralPath $appPathKey)) { throw 'Lumen Text is already installed. Uninstall it before running the isolated installer test.' }

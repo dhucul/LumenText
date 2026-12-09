@@ -5,3 +5,5 @@ artifacts/
 TestResults/
 *.user
 *.suo
+
+/installer/LumenText-Setup-*-win-x64.exe

@@ -189,7 +189,20 @@ public static class DocumentImport
             string name = element.Name.LocalName;
             XNamespace odfText = "urn:oasis:names:tc:opendocument:xmlns:text:1.0";
             if (element.Name == odfText + "tab") { writer.Write('\t'); return; }
-            if (element.Name == odfText + "s") { int count = Math.Clamp((int?)element.Attribute(odfText + "c") ?? 1, 1, 10000); writer.Write(new string(' ', count)); return; }
+            if (element.Name == odfText + "s")
+            {
+                int count = (int?)element.Attribute(odfText + "c") ?? 1;
+                if (count < 1 || count > MaxTextCharacters) throw new IOException("Invalid or excessive OpenDocument space count.");
+                const int block = 1024;
+                string spaces = new(' ', Math.Min(count, block));
+                while (count > 0)
+                {
+                    int take = Math.Min(count, block);
+                    writer.Write(spaces.AsSpan(0, take));
+                    count -= take;
+                }
+                return;
+            }
             foreach (var child in element.Nodes()) Visit(child, depth + 1);
             if (name is "p" or "h" or "h1" or "h2" or "h3" or "h4" or "br" or "line-break" or "div" or "li" or "table-row" or "tr") writer.WriteLine();
             else if (name is "table-cell" or "td" or "th") writer.Write('\t');

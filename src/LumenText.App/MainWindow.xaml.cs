@@ -30,7 +30,7 @@ public partial class MainWindow : Window
     private readonly HashSet<EditorSession> externalNotified = [];
     private EditorSession? Active => (Tabs.SelectedItem as TabItem)?.Content as EditorSession;
     private PreviewSession? ActivePreview => (Tabs.SelectedItem as TabItem)?.Content as PreviewSession;
-    private SearchOptions Options => new(MatchCase.IsChecked == true, WholeWord.IsChecked == true, UseRegex.IsChecked == true);
+    private SearchOptions ReadSearchOptions() => new(MatchCase.IsChecked == true, WholeWord.IsChecked == true, UseRegex.IsChecked == true);
     private bool Busy => operation is not null;
     internal bool IsDiagnostic { get; set; }
 
@@ -130,7 +130,7 @@ public partial class MainWindow : Window
         if (sessions.Count == 1 && sessions[0].File.FilePath is null && sessions[0].File.ImportSourcePath is null && sessions[0].File.Buffer.Length == 0 && !sessions[0].File.IsModified) RemoveSession(sessions[0]);
         if (opened.Document is { } doc)
         {
-            AddSession(doc);
+            AddSession(doc).ExplicitOpenEncoding = forced;
             GeneralStatus.Text = doc.ImportDescription ?? (doc.HadMixedLineEndings ? "Mixed line endings detected; saving will use " + doc.LineEnding + "." : "Opened " + Path.GetFileName(path));
         }
         else
@@ -195,7 +195,7 @@ public partial class MainWindow : Window
             if (dialog.ShowDialog(this) != true) return false; path = dialog.FileName;
         }
         var result = await Run("Saving " + Path.GetFileName(path) + "…", (token, progress) => { session.File.Save(path, cancellation: token, progress: progress); return true; });
-        if (result.Succeeded) { Remember(path); externalNotified.Remove(session); session.RefreshHeader(); session.UpdateSyntax(); GeneralStatus.Text = "Saved " + Path.GetFileName(path); }
+        if (result.Succeeded) { if (session.ExplicitOpenEncoding.HasValue) session.ExplicitOpenEncoding = session.File.EncodingKind; Remember(path); externalNotified.Remove(session); session.RefreshHeader(); session.UpdateSyntax(); GeneralStatus.Text = "Saved " + Path.GetFileName(path); }
         return result.Succeeded;
     }
 
@@ -255,8 +255,12 @@ public partial class MainWindow : Window
     {
         if (Active is not { } s || (s.File.FilePath ?? s.File.ImportSourcePath) is not { } path) return;
         if (s.File.IsModified && MessageBox.Show(this, "Discard your unsaved edits and reload the file?", "Reload", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-        var result = await Run("Reloading…", (token, progress) => OpenTextDocument(path, token, progress));
-        if (!result.Succeeded || result.Value is not { } doc) return; RemoveSession(s); AddSession(doc);
+        var forced = s.ExplicitOpenEncoding;
+        var inspection = forced.HasValue ? new FileInspection(FileViewKind.Text, forced) : null;
+        var result = await Run("Reloading…", (token, progress) => OpenTextDocument(path, token, progress, inspection));
+        if (!result.Succeeded || result.Value is not { } doc) return;
+        RemoveSession(s);
+        AddSession(doc).ExplicitOpenEncoding = forced;
     }
     private void UndoClick(object sender, RoutedEventArgs e) => Active?.Undo();
     private void RedoClick(object sender, RoutedEventArgs e) => Active?.Redo();
@@ -264,8 +268,8 @@ public partial class MainWindow : Window
     private void CopyClick(object sender, RoutedEventArgs e) { if (Active is { } s) s.Editor.Copy(); else ActivePreview?.Copy(); }
     private void PasteClick(object sender, RoutedEventArgs e) => Active?.Editor.Paste();
     private void SelectAllClick(object sender, RoutedEventArgs e) { Active?.Editor.SelectAll(); Active?.Editor.Focus(); ActivePreview?.SelectAll(); }
-    private void UppercaseClick(object sender, RoutedEventArgs e) { if (Active is { } s) s.ReplaceSelection(s.Editor.SelectedText.ToUpperInvariant()); }
-    private void LowercaseClick(object sender, RoutedEventArgs e) { if (Active is { } s) s.ReplaceSelection(s.Editor.SelectedText.ToLowerInvariant()); }
+    private void UppercaseClick(object sender, RoutedEventArgs e) { if (Active is { } s) s.ReplaceSelection(s.Editor.SelectedText.ToUpperInvariant(), selectInserted: true); }
+    private void LowercaseClick(object sender, RoutedEventArgs e) { if (Active is { } s) s.ReplaceSelection(s.Editor.SelectedText.ToLowerInvariant(), selectInserted: true); }
     private void SortClick(object sender, RoutedEventArgs e)
     {
         if (Busy || Active is not { } s || s.Editor.SelectionLength == 0) return;
@@ -310,7 +314,7 @@ public partial class MainWindow : Window
     private void DuplicateClick(object sender, RoutedEventArgs e)
     {
         if (Active is not { } s) return;
-        if (s.Editor.SelectionLength > 0) { string text = s.Editor.SelectedText; s.Editor.SelectionStart += s.Editor.SelectionLength; s.Editor.SelectionLength = 0; s.ReplaceSelection(text); }
+        if (s.Editor.SelectionLength > 0) { string text = s.Editor.SelectedText; s.Editor.Select(s.Editor.SelectionStart + s.Editor.SelectionLength, 0); s.ReplaceSelection(text); }
         else
         {
             long line = s.File.Buffer.GetLineNumber(s.AbsoluteCaret), start = s.File.Buffer.GetLineOffset(line);
@@ -334,6 +338,22 @@ public partial class MainWindow : Window
         if (Active is not { } s) return;
         var result = await Run("Trimming trailing whitespace…", (token, _) =>
         {
+            using (var scan = s.File.Buffer.CreateReader())
+            {
+                char[] chunk = new char[65536];
+                int n;
+                bool whitespace = false, found = false;
+                while (!found && (n = scan.Read(chunk, 0, chunk.Length)) > 0)
+                {
+                    token.ThrowIfCancellationRequested();
+                    foreach (char c in chunk.AsSpan(0, n))
+                    {
+                        if (c == '\n' && whitespace) { found = true; break; }
+                        whitespace = c is ' ' or '\t';
+                    }
+                }
+                if (!found && !whitespace) return false;
+            }
             // Keep a whitespace run on disk too: lines and whitespace runs can themselves be huge.
             s.File.Buffer.Rewrite((reader, writer) =>
             {
@@ -346,13 +366,14 @@ public partial class MainWindow : Window
                         char c = data[i];
                         if (c is ' ' or '\t') { if (runLength == 0) runStart = offset; runLength++; continue; }
                         if (c != '\n')
-                            while (runLength > 0) { int take = (int)Math.Min(65536, runLength); writer.Write(s.File.Buffer.Read(runStart, take)); runStart += take; runLength -= take; }
+                            while (runLength > 0) { token.ThrowIfCancellationRequested(); int take = (int)Math.Min(65536, runLength); writer.Write(s.File.Buffer.Read(runStart, take)); runStart += take; runLength -= take; }
                         runLength = 0; writer.Write(c);
                     }
                 }
             }); return true;
         });
-        if (result.Succeeded) { s.LoadAt(0); GeneralStatus.Text = "Trailing whitespace removed. Ctrl+Z to undo."; }
+        if (result.Succeeded && result.Value) { s.LoadAt(0); GeneralStatus.Text = "Trailing whitespace removed. Ctrl+Z to undo."; }
+        else if (result.Succeeded) GeneralStatus.Text = "No trailing whitespace found.";
     }
 
     private void ShowSearch(bool replace)
@@ -370,7 +391,7 @@ public partial class MainWindow : Window
     private async Task Find(bool backwards)
     {
         if (Active is not { } s || string.IsNullOrEmpty(FindText.Text)) { ShowSearch(false); return; }
-        string query = TextFileDocument.Normalize(FindText.Text); var options = Options;
+        string query = TextFileDocument.Normalize(FindText.Text); var options = ReadSearchOptions();
         long start = s.PageStart + s.Editor.SelectionStart + (backwards ? 0 : s.Editor.SelectionLength);
         if (!backwards && s.Editor.SelectionLength == 0 && lastSearch is { } last && last.Session == s && last.Query == query && last.Options == options && last.Revision == s.File.Buffer.Revision && last.Hit.Offset == start && last.Hit.Length == 0) start++;
         var result = await Run("Searching the whole file…", (token, _) => SearchEngine.FindNext(s.File.Buffer, query, options, start, backwards, token));
@@ -383,7 +404,7 @@ public partial class MainWindow : Window
     private async void ReplaceOneClick(object sender, RoutedEventArgs e)
     {
         if (Active is not { } s || string.IsNullOrEmpty(FindText.Text)) return;
-        string query = TextFileDocument.Normalize(FindText.Text), replacement = TextFileDocument.Normalize(ReplaceText.Text); var options = Options;
+        string query = TextFileDocument.Normalize(FindText.Text), replacement = TextFileDocument.Normalize(ReplaceText.Text); var options = ReadSearchOptions();
         long start = s.PageStart + s.Editor.SelectionStart;
         if (s.Editor.SelectionLength == 0 && lastReplacement is { } last && last.Session == s && last.Query == query && last.Replacement == replacement && last.Options == options && last.Revision == s.File.Buffer.Revision && last.Caret == start) start = last.NextStart;
         var result = await Run("Replacing next occurrence…", (token, _) => SearchEngine.ReplaceNext(s.File.Buffer, query, replacement, options, start, token));
@@ -396,7 +417,7 @@ public partial class MainWindow : Window
     private async void ReplaceAllClick(object sender, RoutedEventArgs e)
     {
         if (Active is not { } s || string.IsNullOrEmpty(FindText.Text)) return;
-        string query = TextFileDocument.Normalize(FindText.Text), replacement = TextFileDocument.Normalize(ReplaceText.Text); var options = Options;
+        string query = TextFileDocument.Normalize(FindText.Text), replacement = TextFileDocument.Normalize(ReplaceText.Text); var options = ReadSearchOptions();
         var result = await Run("Replacing throughout the file…", (token, _) => SearchEngine.ReplaceAll(s.File.Buffer, query, replacement, options, token));
         if (!SearchCompleted(result)) return;
         long count = result.Value;
@@ -596,7 +617,7 @@ public partial class MainWindow : Window
     { FontFamily = FontDialog.ResolveFamily(settings.FontFamilyName), FontSize = settings.FontSize, FontWeight = settings.FontBold ? FontWeights.Bold : FontWeights.Normal, FontStyle = settings.FontItalic ? FontStyles.Italic : FontStyles.Normal, Foreground = Brushes.Black, Background = Brushes.White, PagePadding = new Thickness(40), ColumnWidth = double.PositiveInfinity, PageWidth = width, PageHeight = height };
     private void HelpClick(object sender, RoutedEventArgs e) => MessageBox.Show(this,
         "EDITING\nCtrl+N / O / S — new, open, save\nCtrl+Shift+S — save as · Ctrl+W — close tab\nCtrl+Z / Y — undo / redo across windows\nCtrl+D — duplicate · Ctrl+Shift+K — delete line\nTab / Shift+Tab — indent / unindent selection\nF5 — insert date and time\n\nFIND & NAVIGATE\nCtrl+F / H — find / replace in the whole file\nF3 / Shift+F3 — next / previous match\nCtrl+G — go to any line\nCtrl+Home / End — start / end of file\nAlt+Page Up / Down — previous / next editing window\nCtrl+F2 — bookmark · F2 / Shift+F2 — navigate bookmarks\n\nSPELLING\nF7 — check the whole document\nShift+F7 — check selected text\nChoose suggestions, ignore words or add personal words.\n\nCOMPARE & VIEW\nCtrl+Shift+D — compare active text with a file\nCtrl+Mouse Wheel — zoom · Ctrl+0 — reset\nCtrl+Tab — next tab · F1 — this help\n\nLarge files use editable windows. The gutter, status bar and Go to line use file-wide line numbers. Ctrl+A selects the current window. Find, Replace All, save and undo cover the whole file. Regex is limited to 8 million characters.\n\nDiff uses bounded lookahead for predictable memory use. It detects insertions, removals and changes but may group long moves as replacements. Encoding and line-ending differences are normalized for text comparison.\n\nTemporary disk space is needed for the decoded file, edits and diff results. Unsaved text is not recovered after a crash.", "Lumen Text — shortcuts and large files");
-    private void AboutClick(object sender, RoutedEventArgs e) => MessageBox.Show(this, "Lumen Text 1.2.3\nA WPF editor with space for large files.\n\n.NET 10 · AvalonEdit · Inno Setup 7\n\nDisk-backed editing, whole-file search, safe saves and a streaming diff viewer.\n\nSee README.md and THIRD-PARTY-NOTICES.md in the source for build instructions and licenses.", "About Lumen Text");
+    private void AboutClick(object sender, RoutedEventArgs e) => MessageBox.Show(this, "Lumen Text 1.2.4\nA WPF editor with space for large files.\n\n.NET 11 · AvalonEdit · Inno Setup 7\n\nDisk-backed editing, whole-file search, safe saves and a streaming diff viewer.\n\nSee README.md and THIRD-PARTY-NOTICES.md in the source for build instructions and licenses.", "About Lumen Text");
 }
 
 public static class InputDialog

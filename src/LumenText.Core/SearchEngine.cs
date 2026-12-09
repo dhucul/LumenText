@@ -57,11 +57,19 @@ public static class SearchEngine
 
     public static SearchHit? FindNext(DiskTextBuffer buffer, string query, SearchOptions options, long start, bool backwards, CancellationToken cancellation)
     {
-        if (!backwards) return (start <= buffer.Length ? FindAll(buffer, query, options, start, cancellation).FirstOrDefault() : null)
-            ?? FindAll(buffer, query, options, 0, cancellation).FirstOrDefault();
+        if (!backwards)
+        {
+            var first = start <= buffer.Length ? FindAll(buffer, query, options, start, cancellation).FirstOrDefault() : null;
+            if (first is not null || start <= 0) return first;
+            return FindAll(buffer, query, options, 0, cancellation).FirstOrDefault();
+        }
         SearchHit? previous = null, last = null;
         foreach (var hit in FindAll(buffer, query, options, 0, cancellation))
-        { if (hit.Offset < start) previous = hit; last = hit; }
+        {
+            if (hit.Offset < start) previous = hit;
+            else if (previous is not null) return previous;
+            last = hit;
+        }
         return previous ?? last;
     }
 
@@ -115,13 +123,25 @@ public static class SearchEngine
     public static ReplacementResult? ReplaceNext(DiskTextBuffer buffer, string query, string replacement, SearchOptions options, long start, CancellationToken cancellation)
     {
         if (start > buffer.Length) return null;
-        var hit = FindAll(buffer, query, options, start, cancellation).FirstOrDefault(); if (hit is null) return null;
+        if (string.IsNullOrEmpty(query)) return null;
+        if (query.Length > 1024 * 1024) throw new ArgumentException("Search text is limited to one million characters.");
+        cancellation.ThrowIfCancellationRequested();
+        SearchHit? hit;
         if (options.Regex)
         {
-            string input = buffer.Read(0, (int)buffer.Length); var regex = MakeRegex(query, options);
-            var match = regex.Match(input, (int)hit.Offset);
+            if (buffer.Length > RegexLimit) throw new InvalidOperationException("Regular expression search is limited to 8 million characters.");
+            string input = buffer.Read(0, (int)buffer.Length);
+            var regex = MakeRegex(query, options);
+            var match = regex.Match(input, (int)Math.Max(0, start));
+            if (!match.Success) return null;
+            hit = new SearchHit(match.Index, match.Length);
             using var result = new StringWriter(); using var output = new BoundedTextWriter(result, RegexLimit, cancellation);
             new RegexReplacement(regex, replacement).Write(match, input, output); replacement = result.ToString();
+        }
+        else
+        {
+            hit = FindAll(buffer, query, options, start, cancellation).FirstOrDefault();
+            if (hit is null) return null;
         }
         int advance = 0;
         if (hit.Length == 0)

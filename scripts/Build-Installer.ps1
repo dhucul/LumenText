@@ -10,7 +10,7 @@ $version = ([xml](Get-Content -LiteralPath (Join-Path $root 'Directory.Build.pro
 $publish = Join-Path $root 'artifacts\publish\Release\win-x64'
 dotnet test (Join-Path $root 'LumenText.sln') -c $Configuration
 if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
-dotnet publish (Join-Path $root 'src\LumenText.App\LumenText.App.csproj') -c Release -r win-x64 --self-contained true -p:Optimize=true -p:DebugType=None -p:DebugSymbols=false -p:PublishSingleFile=false -p:PublishReadyToRun=false -o $publish
+dotnet publish (Join-Path $root 'src\LumenText.App\LumenText.App.csproj') -c Release -r win-x64 --self-contained true -p:RuntimeFrameworkVersion=11.0.1 -p:Optimize=true -p:DebugType=None -p:DebugSymbols=false -p:PublishSingleFile=false -p:PublishReadyToRun=false -o $publish
 if ($LASTEXITCODE -ne 0) { throw 'Publish failed.' }
 # Inspect the assemblies that will actually ship, rather than inferring the configuration from their directory.
 $infoPath = Join-Path $publish 'release-build.json'
@@ -33,4 +33,4 @@ Copy-Item -LiteralPath (Join-Path $root 'LICENSE.txt') -Destination (Join-Path $
 & (Join-Path $root 'scripts\Test-Ui.ps1') -Executable (Join-Path $publish 'LumenText.exe')
 & $InnoCompiler /Qp ("/DPublishDir=" + $publish) (Join-Path $root 'installer\LumenText.iss')
 if ($LASTEXITCODE -ne 0) { throw 'Inno Setup compilation failed.' }
-Write-Output (Join-Path $root "artifacts\installer\LumenText-Setup-$version-win-x64.exe")
+Write-Output (Join-Path $root "installer\LumenText-Setup-$version-win-x64.exe")

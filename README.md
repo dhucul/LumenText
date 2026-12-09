@@ -1,6 +1,6 @@
 # Lumen Text
 
-A native WPF text editor and document-text reader for Windows, built with .NET 10
+A native WPF text editor and document-text reader for Windows, built with .NET 11
 and AvalonEdit. Includes disk-backed large-file editing and a side-by-side,
 virtualized diff viewer.
 
@@ -11,13 +11,13 @@ virtualized diff viewer.
 3. Choose **Debug / x64**, then press **F5**.
 
 Required for development: Visual Studio 2026 with the **.NET desktop development**
-workload and the .NET 10 SDK. Restore NuGet packages when prompted. The solution
+workload and the .NET 11 SDK. Restore NuGet packages when prompted. The solution
 contains the WPF application, a platform-independent document engine, automated
 tests, and a reproducible large-file benchmark.
 
 ## Install or run
 
-Run `artifacts/installer/LumenText-Setup-1.2.3-win-x64.exe`. The Inno Setup 7 installer
+Run `installer/LumenText-Setup-1.2.4-win-x64.exe`. The Inno Setup 7 installer
 defaults to **C:\Program Files\Lumen Text** (the system Program Files folder) and
 requests administrator permission. It creates a Start menu shortcut and an uninstaller,
 and offers optional desktop and File Explorer shortcuts. It does not change default

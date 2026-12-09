@@ -22,6 +22,20 @@ public sealed class TextFileDocument : IDisposable
     public bool IsModified => Buffer.IsModified || FormatModified;
     public FileStamp? LastSavedStamp { get; private set; }
     private TextEncodingKind savedEncoding;
+    private byte[]? savedDigest;
+
+    private static byte[] Digest(Stream stream, CancellationToken token)
+    {
+        using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
+        byte[] block = new byte[131072];
+        int count;
+        while ((count = stream.Read(block)) != 0)
+        {
+            token.ThrowIfCancellationRequested();
+            hash.AppendData(block, 0, count);
+        }
+        return hash.GetHashAndReset();
+    }
     private LineEndingKind savedLineEnding = LineEndingKind.CRLF;
 
     private TextFileDocument(DiskTextBuffer buffer) => Buffer = buffer;
@@ -41,18 +55,21 @@ public sealed class TextFileDocument : IDisposable
     }
     public static string Normalize(string text) => text.Replace("\r\n", "\n").Replace('\r', '\n');
 
-    public static Encoding GetEncoding(TextEncodingKind kind)
+    public static Encoding GetEncoding(TextEncodingKind kind) => GetEncoding(kind, true);
+
+    private static Encoding GetEncoding(TextEncodingKind kind, bool emitSignature)
     {
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
         return kind switch
         {
             TextEncodingKind.Utf8 => new UTF8Encoding(false, true),
-            TextEncodingKind.Utf8Bom => new UTF8Encoding(true, true),
-            TextEncodingKind.Utf16LE => new UnicodeEncoding(false, true, true),
-            TextEncodingKind.Utf16BE => new UnicodeEncoding(true, true, true),
-            TextEncodingKind.Utf32LE => new UTF32Encoding(false, true, true),
-            TextEncodingKind.Utf32BE => new UTF32Encoding(true, true, true),
-            _ => Encoding.GetEncoding(1252, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback)
+            TextEncodingKind.Utf8Bom => new UTF8Encoding(emitSignature, true),
+            TextEncodingKind.Utf16LE => new UnicodeEncoding(false, emitSignature, true),
+            TextEncodingKind.Utf16BE => new UnicodeEncoding(true, emitSignature, true),
+            TextEncodingKind.Utf32LE => new UTF32Encoding(false, emitSignature, true),
+            TextEncodingKind.Utf32BE => new UTF32Encoding(true, emitSignature, true),
+            TextEncodingKind.Windows1252 => Encoding.GetEncoding(1252, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback),
+            _ => throw new ArgumentOutOfRangeException(nameof(kind))
         };
     }
 
@@ -60,6 +77,7 @@ public sealed class TextFileDocument : IDisposable
         IProgress<double>? progress = null, TextEncodingKind? forcedEncoding = null)
     {
         path = Path.GetFullPath(path);
+        cancellation.ThrowIfCancellationRequested();
         var before = FileStamp.Read(path) ?? throw new FileNotFoundException("File not found.", path);
         var buffer = new DiskTextBuffer();
         try
@@ -69,7 +87,7 @@ public sealed class TextFileDocument : IDisposable
             var (detected, bom) = Detect(head[..bytes]);
             var encoding = forcedEncoding ?? detected;
             if (forcedEncoding is null || GetEncoding(forcedEncoding.Value).CodePage == GetEncoding(detected).CodePage) stream.Position = bom;
-            using var reader = new StreamReader(stream, GetEncoding(encoding), false, 65536, true);
+            using var reader = new StreamReader(stream, GetEncoding(encoding, false), false, 65536, true);
             char[] input = new char[65536], output = new char[65537];
             bool pendingCr = false; long crlf = 0, lf = 0, cr = 0; int n;
             while ((n = reader.Read(input, 0, input.Length)) > 0)
@@ -92,12 +110,15 @@ public sealed class TextFileDocument : IDisposable
                 progress?.Report(stream.Length == 0 ? 1 : (double)stream.Position / stream.Length);
             }
             if (pendingCr) { buffer.AppendInitial("\n".AsSpan()); cr++; }
+            cancellation.ThrowIfCancellationRequested();
             buffer.CompleteInitial();
             if (FileStamp.Read(path) != before) throw new IOException("The file changed while opening. Please open it again.");
+            stream.Position = 0;
+            byte[] digest = Digest(stream, cancellation);
             var eol = crlf >= lf && crlf >= cr ? LineEndingKind.CRLF : lf >= cr ? LineEndingKind.LF : LineEndingKind.CR;
             return new TextFileDocument(buffer)
             {
-                FilePath = path, EncodingKind = encoding, savedEncoding = encoding,
+                FilePath = path, savedDigest = digest, EncodingKind = encoding, savedEncoding = encoding,
                 LineEnding = eol, savedLineEnding = eol, LastSavedStamp = before,
                 HadMixedLineEndings = (crlf > 0 ? 1 : 0) + (lf > 0 ? 1 : 0) + (cr > 0 ? 1 : 0) > 1
             };
@@ -153,10 +174,28 @@ public sealed class TextFileDocument : IDisposable
                 file.Flush(true);
             }
             cancellation.ThrowIfCancellationRequested();
-            if (FileStamp.Read(path) != expected) throw new IOException("The destination changed during saving. No file was overwritten.");
-            if (expected is not null) File.Replace(temp, path, null);
-            else File.Move(temp, path);
-            FilePath = path; LastSavedStamp = FileStamp.Read(path); Buffer.MarkSaved();
+            byte[] nextDigest;
+            using (var staged = File.OpenRead(temp)) nextDigest = Digest(staged, cancellation);
+            string key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(path.ToUpperInvariant())));
+            using var gate = new Mutex(false, @"Local\LumenText.Save." + key);
+            bool acquired;
+            try { acquired = gate.WaitOne(0); } catch (AbandonedMutexException) { acquired = true; }
+            if (!acquired) throw new IOException("Another Lumen Text window is saving this file.");
+            try
+            {
+                if (FileStamp.Read(path) != expected) throw new IOException("The destination changed during saving.");
+                if (same && !allowExternalOverwrite && savedDigest is not null)
+                {
+                    using var current = File.OpenRead(path);
+                    if (!Digest(current, cancellation).AsSpan().SequenceEqual(savedDigest))
+                        throw new IOException("The file contents changed. Use Save As to keep your edits.");
+                }
+                cancellation.ThrowIfCancellationRequested();
+                if (expected is not null) File.Replace(temp, path, null);
+                else File.Move(temp, path);
+                FilePath = path; LastSavedStamp = FileStamp.Read(path); savedDigest = nextDigest; Buffer.MarkSaved();
+            }
+            finally { gate.ReleaseMutex(); }
             savedEncoding = EncodingKind; savedLineEnding = LineEnding; HadMixedLineEndings = false;
         }
         finally { if (File.Exists(temp)) File.Delete(temp); }

@@ -6,7 +6,9 @@ using LumenText.Core;
 int megabytes = args.Length > 0 ? int.Parse(args[0]) : 256;
 if (megabytes < 1 || megabytes > 4096) throw new ArgumentOutOfRangeException(nameof(megabytes));
 string output = Path.GetFullPath(args.Length > 1 ? args[1] : "artifacts/benchmarks"); Directory.CreateDirectory(output);
-string original = Path.Combine(output, "benchmark-input.log"), saved = Path.Combine(output, "benchmark-saved.log");
+var scratch = Directory.CreateTempSubdirectory("LumenText-Benchmark-");
+string original = Path.Combine(scratch.FullName, "benchmark-input.log");
+string saved = Path.Combine(scratch.FullName, "benchmark-saved.log");
 var metrics = new Dictionary<string, object> { ["fileMiB"] = megabytes, ["runtime"] = Environment.Version.ToString(), ["utc"] = DateTime.UtcNow };
 try
 {
@@ -49,4 +51,4 @@ try
     string json = JsonSerializer.Serialize(metrics, new JsonSerializerOptions { WriteIndented = true });
     File.WriteAllText(Path.Combine(output, $"benchmark-{megabytes}MiB.json"), json); Console.WriteLine(json);
 }
-finally { if (File.Exists(original)) File.Delete(original); if (File.Exists(saved)) File.Delete(saved); }
+finally { File.Delete(original); File.Delete(saved); scratch.Delete(); }

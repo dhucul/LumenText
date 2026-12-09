@@ -17,8 +17,8 @@ public static class FileFormats
         string extension = Path.GetExtension(path).ToLowerInvariant();
         if (head.StartsWith("%PDF-"u8)) return new(FileViewKind.Pdf);
         if (head.StartsWith("{\\rtf"u8)) return new(FileViewKind.Rtf);
-        if (head.StartsWith(new byte[] { 0x89, 0x50, 0x4e, 0x47 }) || head.StartsWith(new byte[] { 0xff, 0xd8, 0xff }) || head.StartsWith("GIF8"u8)
-            || head.StartsWith("BM"u8) || head.StartsWith("II*\0"u8) || head.StartsWith("MM\0*"u8) || head.StartsWith(new byte[] { 0, 0, 1, 0 })) return new(FileViewKind.Image);
+        if (head.StartsWith(new byte[] { 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a }) || head.StartsWith(new byte[] { 0xff, 0xd8, 0xff }) || (head.StartsWith("GIF87a"u8) || head.StartsWith("GIF89a"u8))
+            || (n >= 14 && head.StartsWith("BM"u8) && head[6..10].SequenceEqual(new byte[4])) || head.StartsWith("II*\0"u8) || head.StartsWith("MM\0*"u8) || head.StartsWith(new byte[] { 0, 0, 1, 0 })) return new(FileViewKind.Image);
         if (head.StartsWith("PK\x03\x04"u8) || head.StartsWith("PK\x05\x06"u8))
         {
             return extension switch
@@ -32,7 +32,7 @@ public static class FileFormats
         }
         if (head.StartsWith(new byte[] { 0xd0, 0xcf, 0x11, 0xe0 })) return new(extension == ".xls" ? FileViewKind.Spreadsheet : FileViewKind.Binary);
         if (extension == ".xls" && n >= 4 && BitConverter.ToUInt16(head[..2]) is 0x0009 or 0x0209 or 0x0409 or 0x0809) return new(FileViewKind.Spreadsheet);
-        if (head.StartsWith("MZ"u8) || head.StartsWith(new byte[] { 0x7f, 0x45, 0x4c, 0x46 }) || head.StartsWith("SQLite format 3"u8)) return new(FileViewKind.Binary);
+        if ((n >= 28 && head.StartsWith("MZ"u8) && System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(head[2..]) <= 511) || head.StartsWith(new byte[] { 0x7f, 0x45, 0x4c, 0x46 }) || head.StartsWith("SQLite format 3\0"u8)) return new(FileViewKind.Binary);
         if (head.StartsWith(new byte[] { 0xff, 0xfe }) || head.StartsWith(new byte[] { 0xfe, 0xff }) || head.StartsWith(new byte[] { 0xef, 0xbb, 0xbf }) || head.StartsWith(new byte[] { 0, 0, 0xfe, 0xff })) return new(FileViewKind.Text);
         if (n >= 8)
         {

@@ -1,5 +1,19 @@
 # Validation
 
+## Version 1.2.4 — .NET 11 and engineering audit fixes
+
+The clean Release build completed with zero warnings and errors. All 72 core tests,
+41 Python-driven assertions, 30 standard WPF diagnostics, and four additional
+desktop audit checks passed. The earlier 1.2.3 verification run had one spelling
+assertion failure. The 1.2.4 serial rerun and installed-application checks passed.
+
+The self-contained x64 installer bundles .NET and Windows Desktop Runtime 11.0.1.
+The isolated installation test matched the installed application and core assembly
+hashes to the Release manifest, ran the WPF diagnostics, and verified removal
+of the test files and registration after uninstall.
+
+Installer SHA-256: `3cc36bf1eac7cb59abdda2a1f95e8b5b36cc2591a1576241243e0725932a7b97`.
+
 ## Version 1.2.3 — complete-line sorting and unchanged state
 
 WPF regression coverage now includes partial selections with and without final

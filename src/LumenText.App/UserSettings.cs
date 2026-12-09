@@ -27,12 +27,22 @@ public sealed class UserSettings
     private JsonObject? baseline;
     private readonly List<string> recentOpened = [];
     private bool clearRecent;
+    private static UserSettings ReadSettings(string path)
+    {
+        var settings = JsonSerializer.Deserialize<UserSettings>(File.ReadAllText(path)) ?? new();
+        settings.Recent = (settings.Recent ?? []).Where(p => !string.IsNullOrWhiteSpace(p)).Take(15).ToList();
+        settings.SpellingDictionary = (settings.SpellingDictionary ?? [])
+            .Where(pair => pair.Value is not null)
+            .ToDictionary(pair => pair.Key, pair => pair.Value.Where(w => !string.IsNullOrWhiteSpace(w)).ToList());
+        settings.SpellingLanguage ??= "";
+        return settings;
+    }
+
     public static UserSettings Load(string? destination = null)
     {
         try
         {
-            var loaded = JsonSerializer.Deserialize<UserSettings>(File.ReadAllText(destination ?? Path.Combine(Folder, "settings.json"))) ?? new();
-            loaded.Recent ??= []; loaded.SpellingDictionary ??= []; loaded.SpellingLanguage ??= "";
+            var loaded = ReadSettings(destination ?? Path.Combine(Folder, "settings.json"));
             loaded.baseline = JsonSerializer.SerializeToNode(loaded)!.AsObject();
             return loaded;
         }
@@ -69,7 +79,7 @@ public sealed class UserSettings
             var local = JsonSerializer.SerializeToNode(this)!.AsObject();
             var previous = baseline ?? JsonSerializer.SerializeToNode(new UserSettings())!.AsObject();
             JsonObject latest;
-            try { latest = File.Exists(path) ? JsonSerializer.SerializeToNode(JsonSerializer.Deserialize<UserSettings>(File.ReadAllText(path)) ?? new())!.AsObject() : JsonSerializer.SerializeToNode(new UserSettings())!.AsObject(); }
+            try { latest = File.Exists(path) ? JsonSerializer.SerializeToNode(ReadSettings(path))!.AsObject() : JsonSerializer.SerializeToNode(new UserSettings())!.AsObject(); }
             catch (JsonException) { latest = JsonSerializer.SerializeToNode(new UserSettings())!.AsObject(); }
             foreach (var property in local)
                 if (property.Key is not nameof(Recent) and not nameof(SpellingDictionary) && !JsonNode.DeepEquals(property.Value, previous[property.Key])) latest[property.Key] = property.Value?.DeepClone();
